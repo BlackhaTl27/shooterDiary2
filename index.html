@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shooter Diary</title>
+  <link rel="icon" href="https://static.thenounproject.com/png/2099495-512.png" type="image/png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #0f172a, #1e293b);
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { text-align: center; color: #c5a76a; margin-bottom: 20px; }
+    form {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+      border-radius: 15px;
+      max-width: 800px;
+      margin: 0 auto;
+      box-shadow: 0 0 20px rgba(0,0,0,0.3);
+    }
+    label { display: block; margin-top: 8px; font-weight: bold; color: #94a3b8; }
+    input, textarea, select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: none;
+      margin-top: 4px;
+      background: rgba(255,255,255,0.08);
+      color: white;
+    }
+    button {
+      background: #c5a76a;
+      color: white;
+      padding: 8px 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 12px;
+      transition: all 0.3s ease;
+    }
+    button:hover { background: #b39259; transform: translateY(-2px); }
+    #photoPreview img {
+      height: 60px; border-radius: 8px; margin: 4px; cursor: pointer;
+    }
+    #adminPanel {
+      display: none;
+      margin-top: 30px;
+      padding: 20px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+    }
+    .entry-card {
+      background: rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    #photoModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.9);
+      justify-content: center;
+      align-items: center;
+    }
+    #photoModal img {
+      max-height: 80vh;
+      max-width: 90vw;
+      border-radius: 12px;
+    }
+    .rating-group { margin: 10px 0; }
+    .rating-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+    input[type=range] {
+      width: 100%;
+      -webkit-appearance: none;
+      height: 6px;
+      background: #334155;
+      border-radius: 5px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #c5a76a;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    input[type=range]:hover::-webkit-slider-thumb {
+      background: #e3c27e;
+    }
+  </style>
+</head>
+<body>
+  <h1>🏅 Shooter Diary</h1>
+
+  <form id="diaryForm">
+    <label>Date</label><input type="text" id="date" readonly>
+    <label>Day</label><input type="text" id="day" readonly>
+    <label>Time</label><input type="text" id="time" readonly>
+
+    <label>Place</label><input type="text" id="place">
+    <label>Sleep (hrs)</label><input type="number" id="sleep" min="0" max="12">
+    <label>Nutrition</label><input type="text" id="nutrition">
+
+    <div class="rating-group">
+      <div class="rating-label"><span>Mood</span><span id="moodValue">5</span></div>
+      <input type="range" id="mood" min="1" max="10" value="5">
+    </div>
+    <div class="rating-group">
+      <div class="rating-label"><span>Motivation</span><span id="motivationValue">5</span></div>
+      <input type="range" id="motivation" min="1" max="10" value="5">
+    </div>
+    <div class="rating-group">
+      <div class="rating-label"><span>Focus</span><span id="focusValue">5</span></div>
+      <input type="range" id="focus" min="1" max="10" value="5">
+    </div>
+
+    <label>Drill</label><textarea id="drill"></textarea>
+    <label>Shot-by-shot Observation</label><textarea id="shotByObservation"></textarea>
+    <label>What went well</label><textarea id="whatwentWell"></textarea>
+    <label>Problems to solve</label><textarea id="problems"></textarea>
+    <label>Goal of the day</label><textarea id="goal"></textarea>
+
+    <label>Upload Photos</label><input type="file" id="cardsPhoto" multiple accept="image/*">
+    <div id="photoPreview"></div>
+
+    <button type="submit">Save Entry</button>
+    <div id="statusLog"></div>
+  </form>
+
+  <button id="adminBtn">Admin Login 🔐</button>
+
+  <div id="adminPanel">
+    <h2>📋 Admin Panel</h2>
+    <button id="logoutAdmin">Logout</button>
+
+    <div class="filter-section">
+      <h3>📆 Export by Date Range</h3>
+      <label>From: </label><input type="date" id="fromDate">
+      <label>To: </label><input type="date" id="toDate">
+      <button id="exportDatePDF">Download PDF (Date Range)</button>
+    </div>
+
+    <h3>Entries</h3>
+    <div id="entriesList">Loading...</div>
+  </div>
+
+  <div id="photoModal">
+    <img id="photoModalImg" />
+    <button id="photoModalClose">❌ Close</button>
+  </div>
+
+  <script>
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbwduTrv3_USCQ84DNi1wjP-9Ogh9QevnnVItLKglK8r_1VNXtILmeX-XIWv_9xMil6lxA/exec";
+const $ = id => document.getElementById(id);
+
+function updateDateTime(){
+  const now = new Date();
+  $('date').value = now.toLocaleDateString('en-CA');
+  $('day').value = now.toLocaleDateString(undefined, { weekday: 'long' });
+  $('time').value = now.toLocaleTimeString();
+}
+updateDateTime(); setInterval(updateDateTime, 1000);
+
+['mood','motivation','focus'].forEach(id=>{
+  $(id).addEventListener('input',()=>$(id+'Value').innerText=$(id).value);
+});
+
+$('cardsPhoto').addEventListener('change', e => {
+  const p = $('photoPreview'); p.innerHTML = '';
+  [...e.target.files].forEach(f => {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(f);
+    img.onclick = () => openPhoto(img.src);
+    p.appendChild(img);
+  });
+});
+function getBase64(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+$('diaryForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const files = [...$('cardsPhoto').files];
+  const photos = await Promise.all(files.map(getBase64));
+  const data = {
+    date:$('date').value, day:$('day').value, time:$('time').value,
+    place:$('place').value, sleep:$('sleep').value, nutrition:$('nutrition').value,
+    mood:$('mood').value, motivation:$('motivation').value, focus:$('focus').value,
+    drill:$('drill').value, shotByObservation:$('shotByObservation').value,
+    whatwentWell:$('whatwentWell').value, problems:$('problems').value, goal:$('goal').value,
+    cardsPhotos:photos
+  };
+
+  $('statusLog').innerText = "⏳ Uploading...";
+  try {
+    await fetch(SHEET_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    $('statusLog').innerText = "✅ Entry saved!";
+    e.target.reset(); $('photoPreview').innerHTML = '';
+    if(adminLoggedIn) renderEntries();
+  } catch (err) {
+    $('statusLog').innerText = "⚠️ Upload failed: " + err.message;
+  }
+});
+
+const ADMIN_PASSWORD = "admin123"; 
+let adminLoggedIn = false;
+
+$('adminBtn').onclick = async ()=>{
+  if(!adminLoggedIn){
+    const input = prompt("Enter admin password:");
+    if(input === ADMIN_PASSWORD){
+      adminLoggedIn = true;
+      $('adminPanel').style.display = 'block';
+      $('adminBtn').style.display = 'none';
+      await renderEntries();
+    } else alert("❌ Incorrect password!");
+  }
+};
+
+$('logoutAdmin').onclick = ()=>{
+  adminLoggedIn = false;
+  $('adminPanel').style.display = 'none';
+  $('adminBtn').style.display = 'inline-block';
+};
+
+async function renderEntries(){
+  const out = $('entriesList'); out.innerHTML = 'Loading...';
+  try {
+    const res = await fetch(SHEET_URL);
+    const data = await res.json();
+    if(!data.length){ out.innerText = "No entries found."; return; }
+    out.innerHTML = '';
+    data.reverse().forEach((it)=>{
+      const d = document.createElement('div');
+      d.className = 'entry-card';
+      d.innerHTML = `<b>${it.Date}</b> — ${it.Place || ''}<br>
+      Mood: ${it.Mood}, Focus: ${it.Focus}<br>
+      <i>${it["Goal of the day"] || ''}</i>`;
+      if(it["Photos (base64)"] && it["Photos (base64)"].trim()!==''){
+        const imgs = it["Photos (base64)"].split('|');
+        const imgContainer = document.createElement('div');
+        imgs.forEach(src=>{
+          const img=document.createElement('img');
+          img.src=src.trim();
+          img.onclick=()=>openPhoto(src.trim());
+          imgContainer.appendChild(img);
+        });
+        d.appendChild(imgContainer);
+      }
+      out.appendChild(d);
+    });
+  } catch(err){
+    out.innerText = "⚠️ Could not fetch live data.";
+  }
+}
+
+$('exportDatePDF').onclick = async ()=>{
+  const from = $('fromDate').value;
+  const to = $('toDate').value;
+  if(!from || !to){ alert("Please select both dates."); return; }
+  await generatePDF(from, to);
+};
+
+async function generatePDF(fromDate=null, toDate=null){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation:"p", unit:"mm", format:"a4" });
+  try {
+    const res = await fetch(SHEET_URL);
+    const data = await res.json();
+    const filtered = fromDate && toDate
+      ? data.filter(e=>{
+          const d = new Date(e.Date);
+          return d >= new Date(fromDate) && d <= new Date(toDate);
+        })
+      : data;
+
+    if(!filtered.length){ alert("No entries found for selected range."); return; }
+
+    for(let i=0;i<filtered.length;i++){
+      const e = filtered[i];
+      if(i>0) pdf.addPage();
+      let y = 20;
+      pdf.setFontSize(14);
+      pdf.text(`Shooter Diary - ${e.Date || ""}`,10,y); y+=8;
+      pdf.setFontSize(11);
+      pdf.text(`Place: ${e.Place || ""}`,10,y); y+=6;
+      pdf.text(`Sleep: ${e.Sleep || ""} hrs`,10,y); y+=6;
+      pdf.text(`Nutrition: ${e.Nutrition || ""}`,10,y); y+=6;
+      pdf.text(`Mood: ${e.Mood || ""} | Motivation: ${e.Motivation || ""} | Focus: ${e.Focus || ""}`,10,y); y+=8;
+      pdf.text(`Goal: ${e["Goal of the day"] || ""}`,10,y); y+=8;
+      pdf.setFontSize(10);
+      pdf.text(`Drill: ${e.Drill || ""}`,10,y); y+=10;
+      pdf.text(`Shot Observation: ${e["Shot-by-shot Observation"] || ""}`,10,y); y+=10;
+      pdf.text(`What Went Well: ${e["What went well"] || ""}`,10,y); y+=10;
+      pdf.text(`Problems: ${e["Problems to solve"] || ""}`,10,y); y+=10;
+
+      if(e["Photos (base64)"] && e["Photos (base64)"].trim()!==""){
+        const imgs = e["Photos (base64)"].split('|');
+        pdf.text("Photos:",10,y); y+=6;
+        for(const src of imgs){
+          try{
+            pdf.addImage(src.trim(),"JPEG",10,y,60,40);
+            y+=46;
+            if(y>270){ pdf.addPage(); y=20; }
+          }catch(err){ console.log("Image add error:",err); }
+        }
+      }
+    }
+    const fileName = fromDate && toDate ? `ShooterDiary_${fromDate}_to_${toDate}.pdf` : "ShooterDiary_All.pdf";
+    pdf.save(fileName);
+  }catch(err){
+    alert("❌ Failed to generate PDF: "+err.message);
+  }
+}
+
+function openPhoto(src){$('photoModal').style.display='flex';$('photoModalImg').src=src;}
+$('photoModalClose').onclick=()=>$('photoModal').style.display='none';
+  </script>
+</body>
+</html>
